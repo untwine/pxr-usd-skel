@@ -1,152 +1,104 @@
-set(PXR_PREFIX pxr/usd)
-set(PXR_PACKAGE usdSkel)
+cmake_minimum_required(VERSION 3.23...4.2)
 
-pxr_library(usdSkel
-    INCLUDE_SCHEMA_FILES
+# Default build type value.
+set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Choose the build type")
 
-    LIBRARIES
-        arch
-        gf
-        tf
-        trace
-        vt
-        work
-        sdf
-        usd
-        usdGeom
-        TBB::tbb
-
-    PUBLIC_CLASSES
-        animMapper
-        animQuery
-        bakeSkinning
-        blendShapeQuery
-        cache
-        debugCodes
-        inbetweenShape
-        skeletonQuery
-        skinningQuery
-        topology
-        utils
-
-    PUBLIC_HEADERS
-        api.h
-        binding.h
-
-    PRIVATE_CLASSES
-        animQueryImpl
-        cacheImpl
-        skelDefinition
-
-    PYMODULE_FILES
-        __init__.py
-
-    PYMODULE_CPPFILES
-        wrapAnimMapper.cpp
-        wrapAnimQuery.cpp
-        wrapBakeSkinning.cpp
-        wrapBlendShapeQuery.cpp
-        wrapBinding.cpp
-        wrapCache.cpp
-        wrapInbetweenShape.cpp
-        wrapSkeletonQuery.cpp
-        wrapSkinningQuery.cpp
-        wrapTopology.cpp
-        wrapUtils.cpp
-
-    DOXYGEN_FILES
-        overview.dox
-        doxygen/apiIntro.dox
-        doxygen/bestPractices.dox
-        doxygen/instancing.dox
-        doxygen/intro.dox
-        doxygen/objectModel.dox
-        doxygen/schemaOverview.dox
-        doxygen/schemas.dox
-        doxygen/skinnedArm.usda
-        images/blendshapes.svg
-        images/blendshapesWithInbetweens.svg
-        images/influencesPrimvarLayout.svg
-        images/unboundedInterpolationExample.svg
+project(pxr-usd-skel
+    VERSION 0.26.11
+    HOMEPAGE_URL "https://github.com/untwine/pxr-usd-skel"
+    LANGUAGES C CXX
 )
 
-pxr_test_scripts(
-    testenv/testUsdSkelAnimMapper.py
-    testenv/testUsdSkelAnimQuery.py 
-    testenv/testUsdSkelBakeSkinning.py
-    testenv/testUsdSkelBindingAPI.py
-    testenv/testUsdSkelBlendShape.py
-    testenv/testUsdSkelCache.py
-    testenv/testUsdSkelRoot.py
-    testenv/testUsdSkelSkeletonQuery.py
-    testenv/testUsdSkelSkinningQuery.py
-    testenv/testUsdSkelTopology.py
-    testenv/testUsdSkelUtils.py
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+# Default options.
+option(BUILD_SHARED_LIBS "Build Shared Library" ON)
+option(BUILD_PYTHON_BINDINGS "Build Python Bindings" ON)
+option(BUILD_TESTS "Build tests" OFF)
+option(ENABLE_PRECOMPILED_HEADERS "Enable precompiled headers." OFF)
+
+if (NOT BUILD_SHARED_LIBS)
+    add_compile_definitions(PXR_STATIC)
+endif()
+
+include(GNUInstallDirs)
+
+if (NOT MSVC)
+    # Match upstream's baselines: Apple's clang and aarch64 GCC otherwise fuse multiply-adds.
+    add_compile_options(-ffp-contract=off)
+endif()
+
+if (WIN32)
+    # Prevent WinDef.h from defining min/max macros.
+    add_definitions(-DNOMINMAX)
+
+    # Exclude unnecessary Windows APIs for faster builds and fewer macro conflicts.
+    add_definitions(-DWIN32_LEAN_AND_MEAN)
+
+    # Disable /Zc:inline in VS 2019+ to retain "arch_ctor_<name>" symbols in release.
+    # https://developercommunity.visualstudio.com/t/914943
+    if (MSVC_VERSION GREATER_EQUAL 1920)
+        set(CMAKE_CXX_FLAGS "/Zc:inline- ${CMAKE_CXX_FLAGS}")
+    else()
+        set(CMAKE_CXX_FLAGS "/Zc:inline ${CMAKE_CXX_FLAGS}")
+    endif()
+
+    # Disable harmless Visual Studio warning C4003 (non-standard preprocessor).
+    # https://developercommunity.visualstudio.com/t/364698
+    set(CMAKE_CXX_FLAGS "/wd4003 ${CMAKE_CXX_FLAGS}")
+endif()
+
+find_package(pxr-arch 0.26.11 EXACT REQUIRED)
+find_package(pxr-gf 0.26.11 EXACT REQUIRED)
+find_package(pxr-tf 0.26.11 EXACT REQUIRED)
+find_package(pxr-trace 0.26.11 EXACT REQUIRED)
+find_package(pxr-vt 0.26.11 EXACT REQUIRED)
+find_package(pxr-work 0.26.11 EXACT REQUIRED)
+find_package(pxr-sdf 0.26.11 EXACT REQUIRED)
+find_package(pxr-usd 0.26.11 EXACT REQUIRED)
+find_package(pxr-usd-geom 0.26.11 EXACT REQUIRED)
+find_package(TBB 2017.0 REQUIRED)
+
+if(BUILD_PYTHON_BINDINGS)
+    add_compile_definitions(PXR_PYTHON_SUPPORT_ENABLED=1)
+    find_package(pxr-boost 0.26.11 EXACT REQUIRED)
+
+    if (NOT CMAKE_INSTALL_PYTHON_LIBDIR)
+        set(py_version "${Python_VERSION_MAJOR}.${Python_VERSION_MINOR}")
+        set(CMAKE_INSTALL_PYTHON_LIBDIR
+            "${CMAKE_INSTALL_LIBDIR}/python${py_version}/site-packages"
+            CACHE INTERNAL "Installation Python library path.")
+    endif ()
+endif()
+
+add_subdirectory(src)
+
+# Build and setup tests if required.
+if (BUILD_TESTS)
+    # Python is needed to run the tests.
+    find_package(Python COMPONENTS Interpreter Development REQUIRED)
+
+    enable_testing()
+    add_subdirectory(test)
+endif()
+
+include(CMakePackageConfigHelpers)
+
+configure_package_config_file(
+    "cmake/pxr-usd-skel-config.cmake.in"
+    "${CMAKE_CURRENT_BINARY_DIR}/pxr-usd-skel-config.cmake"
+    INSTALL_DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/cmake/pxr-usd-skel
 )
 
-pxr_register_test(testUsdSkelAnimMapper
-    PYTHON
-    COMMAND "${CMAKE_INSTALL_PREFIX}/tests/testUsdSkelAnimMapper"
-    EXPECTED_RETURN_CODE 0
+write_basic_package_version_file(
+    "pxr-usd-skel-config-version.cmake"
+    COMPATIBILITY AnyNewerVersion
 )
 
-pxr_register_test(testUsdSkelAnimQuery
-    PYTHON
-    COMMAND "${CMAKE_INSTALL_PREFIX}/tests/testUsdSkelAnimQuery"
-    EXPECTED_RETURN_CODE 0
+install(
+    FILES
+    "${CMAKE_CURRENT_BINARY_DIR}/pxr-usd-skel-config.cmake"
+    "${CMAKE_CURRENT_BINARY_DIR}/pxr-usd-skel-config-version.cmake"
+    DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/cmake/pxr-usd-skel
 )
-
-pxr_register_test(testUsdSkelBakeSkinning
-    PYTHON
-    COMMAND "${CMAKE_INSTALL_PREFIX}/tests/testUsdSkelBakeSkinning"
-    TESTENV testenv/testUsdSkelBakeSkinning
-    EXPECTED_RETURN_CODE 0
-    DIFF_COMPARE blendshapes.baked.usda blendshapesWithNormals.baked.usda lbs.baked.usda lbs.bakedInterval.usda
-)
-
-pxr_register_test(testUsdSkelBindingAPI
-    PYTHON
-    COMMAND "${CMAKE_INSTALL_PREFIX}/tests/testUsdSkelBindingAPI"
-    EXPECTED_RETURN_CODE 0
-)
-
-pxr_register_test(testUsdSkelCache
-    PYTHON
-    COMMAND "${CMAKE_INSTALL_PREFIX}/tests/testUsdSkelCache"
-    TESTENV testenv/testUsdSkelCache
-    EXPECTED_RETURN_CODE 0
-)
-
-pxr_register_test(testUsdSkelRoot
-    PYTHON
-    COMMAND "${CMAKE_INSTALL_PREFIX}/tests/testUsdSkelRoot"
-    TESTENV testenv/testUsdSkelRoot
-    EXPECTED_RETURN_CODE 0
-    DIFF_COMPARE root.computedExtents.usda
-)
-
-pxr_register_test(testUsdSkelSkeletonQuery
-    PYTHON
-    COMMAND "${CMAKE_INSTALL_PREFIX}/tests/testUsdSkelSkeletonQuery"
-    EXPECTED_RETURN_CODE 0
-)
-
-pxr_register_test(testUsdSkelSkinningQuery
-    PYTHON
-    COMMAND "${CMAKE_INSTALL_PREFIX}/tests/testUsdSkelSkinningQuery"
-    TESTENV testenv/testUsdSkelSkinningQuery
-    EXPECTED_RETURN_CODE 0
-)
-
-pxr_register_test(testUsdSkelTopology
-    PYTHON
-    COMMAND "${CMAKE_INSTALL_PREFIX}/tests/testUsdSkelTopology"
-    EXPECTED_RETURN_CODE 0
-)
-
-pxr_register_test(testUsdSkelUtils
-    PYTHON
-    COMMAND "${CMAKE_INSTALL_PREFIX}/tests/testUsdSkelUtils"
-    EXPECTED_RETURN_CODE 0
-)
-
