@@ -1,0 +1,63 @@
+// Copyright 2016 Pixar
+//
+// Licensed under the terms set forth in the LICENSE.txt file available at
+// https://openusd.org/license.
+//
+
+#ifndef PXR_USDSKEL_H
+#define PXR_USDSKEL_H
+
+#include <pxr/arch/pxr.h>
+#include <pxr/gf/pxr.h>
+#include <pxr/tf/pxr.h>
+#include <pxr/trace/pxr.h>
+#include <pxr/vt/pxr.h>
+#include <pxr/work/pxr.h>
+#include <pxr/sdf/pxr.h>
+#include <pxr/usd/pxr.h>
+#include <pxr/usdGeom/pxr.h>
+
+#ifdef PXR_PYTHON_SUPPORT_ENABLED
+#include <pxr/boost/python/common.hpp>
+#endif
+
+#define USDSKEL_MAJOR_VERSION @PROJECT_VERSION_MAJOR@
+#define USDSKEL_MINOR_VERSION @PROJECT_VERSION_MINOR@
+#define USDSKEL_PATCH_VERSION @PROJECT_VERSION_PATCH@
+
+#define USDSKEL_VERSION (USDSKEL_MAJOR_VERSION * 10000 \
+                       + USDSKEL_MINOR_VERSION * 100   \
+                       + USDSKEL_PATCH_VERSION)
+
+#define PXR_NS pxr
+#define USDSKEL_INTERNAL_NS pxrInternal_v@PROJECT_VERSION_MAJOR@_@PROJECT_VERSION_MINOR@_@PROJECT_VERSION_PATCH@__pxrReserved__
+#define PXR_NS_GLOBAL ::PXR_NS
+
+namespace USDSKEL_INTERNAL_NS { }
+
+namespace PXR_NS {
+    using namespace USDSKEL_INTERNAL_NS;
+}
+
+// Import direct dependencies into usdSkel's internal namespace.
+// This keeps resolution correct if package versions ever drift.
+namespace USDSKEL_INTERNAL_NS {
+    using namespace ARCH_INTERNAL_NS;
+    using namespace GF_INTERNAL_NS;
+    using namespace TF_INTERNAL_NS;
+    using namespace TRACE_INTERNAL_NS;
+    using namespace VT_INTERNAL_NS;
+    using namespace WORK_INTERNAL_NS;
+    using namespace SDF_INTERNAL_NS;
+    using namespace USD_INTERNAL_NS;
+    using namespace USDGEOM_INTERNAL_NS;
+#ifdef PXR_PYTHON_SUPPORT_ENABLED
+    using namespace BOOST_INTERNAL_NS;
+#endif
+}
+
+#define USDSKEL_NAMESPACE_OPEN_SCOPE   namespace USDSKEL_INTERNAL_NS {
+#define USDSKEL_NAMESPACE_CLOSE_SCOPE  }
+#define USDSKEL_NAMESPACE_USING_DIRECTIVE using namespace PXR_NS;
+
+#endif // PXR_USDSKEL_H
